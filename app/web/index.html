@@ -391,7 +391,13 @@
       </div>
     </div>
     <div class="cal-panel">
-      <div class="cal-nav">
+      <div id="cal-inicio-eval" class="centrado-v" style="padding: 20px; text-align: center;">
+        <h2 class="titulo">Evaluación</h2>
+        <p class="gris">Selecciona manualmente los momentos del video para cada pose.</p>
+        <button class="btn primario" id="btn-cal-comenzar" style="margin-top: 15px;">Iniciar evaluación</button>
+      </div>
+      <div id="cal-eval-contenido" hidden>
+        <div class="cal-nav">
         <button class="icono-btn" id="btn-cal-anterior" aria-label="Movimiento anterior"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
         <div><span class="cal-num" id="cal-num"></span><b class="cal-mov" id="cal-mov"></b><span class="cal-desc" id="cal-desc"></span></div>
         <button class="icono-btn" id="btn-cal-siguiente-mov" aria-label="Movimiento siguiente"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>

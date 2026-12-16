@@ -36,10 +36,16 @@ async function sincronizarCal(g, id) {
 
 export async function abrirCalificar(id) {
   ir('p-calificar');
-  Object.assign(C, { g: null, sel: 1, notas: {}, E: null, A: 0, D: 1, repetir: true, comentario: false });
-  $('btn-cal-tramo').setAttribute('aria-pressed', 'true');
+  $('cal-inicio-eval').hidden = false;
+  $('cal-eval-contenido').hidden = true;
+  Object.assign(C, { g: null, sel: 1, notas: {}, E: null, A: 0, D: 1, repetir: false, comentario: false });
+  $('btn-cal-tramo').setAttribute('aria-pressed', 'false');
   $('btn-cal-lento').setAttribute('aria-pressed', 'false');
   cv.playbackRate = 1;
+  $('btn-cal-comenzar').onclick = () => {
+    $('cal-inicio-eval').hidden = true;
+    $('cal-eval-contenido').hidden = false;
+  };
   $('cal-cargando').hidden = false;
   $('cal-cargando').textContent = 'Cargando la grabación…';
   ['cal-nombre', 'cal-detalle', 'cal-hechos', 'cal-num', 'cal-mov', 'cal-desc', 'cal-tramo-texto', 'cal-escala-mov', 'cal-escala-fin'].forEach((x) => { $(x).textContent = ''; });
@@ -187,7 +193,11 @@ function pintarCalificar(saltar = false) {
 }
 function elegirCal(n, saltar = false) {
   const nuevo = Math.min(21, Math.max(1, n));
-  if (nuevo !== C.sel) C.comentario = false;
+  if (nuevo !== C.sel) {
+    C.comentario = false;
+    $('cal-inicio-eval').hidden = false;
+    $('cal-eval-contenido').hidden = true;
+  }
   C.sel = nuevo;
   pintarCalificar(saltar);
   if (C.repetir) reproducirTramo();
