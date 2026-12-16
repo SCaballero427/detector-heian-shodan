@@ -364,6 +364,10 @@ a { color: var(--primario); }
 .cal-barra-hecha { position: absolute; left: 0; top: 12px; height: 4px; border-radius: 2px; background: var(--tinta); pointer-events: none; }
 .cal-barra-tramo { position: absolute; top: 9px; height: 10px; border-radius: 5px; background: var(--una); min-width: 6px; pointer-events: none; }
 .cal-barra-cabezal { position: absolute; top: 2px; width: 4px; height: 24px; margin-left: -2px; border-radius: 2px; background: var(--tinta); box-shadow: 0 0 0 1.5px #fff; pointer-events: none; }
+/* Puntos numerados de movimientos definidos en el slider */
+.cal-marcas { position: absolute; left: 0; right: 0; top: 2px; height: 24px; display: flex; pointer-events: none; }
+.cal-marca-punto { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--primario); color: #fff; font-weight: 800; font-size: 11px; display: flex; align-items: center; justify-content: center; margin-left: -12px; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.3); white-space: nowrap; }
+.cal-marca-punto.actual { background: #FFC94D; color: var(--tinta); box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--primario); z-index: 2; }
 .cal-escala { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--gris); }
 .cal-movs { display: flex; flex-direction: column; gap: 8px; }
 .cal-movs-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; }
