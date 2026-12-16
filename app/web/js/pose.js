@@ -15,9 +15,9 @@ export function iniciarPose() {
     for (const delegate of ['GPU', 'CPU']) {
       try {
         detector = await PoseLandmarker.createFromOptions(archivos, {
-          baseOptions: { modelAssetPath: new URL('../modelo/pose_landmarker_full.task', import.meta.url).href, delegate },
+          baseOptions: { modelAssetPath: new URL('../modelo/pose_landmarker_full.task', import.meta.url).href, delegate: 'GPU' },
           runningMode: 'VIDEO', numPoses: 1,
-          minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+          minPoseDetectionConfidence: 0.3, minPosePresenceConfidence: 0.3, minTrackingConfidence: 0.3,
         });
         detector.delegado = delegate;
         return detector;

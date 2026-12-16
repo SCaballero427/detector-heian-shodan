@@ -1,0 +1,43 @@
+================================================================================
+  COMANDOS PARA ACTUALIZAR LA APP EN CLOUDFLARE PAGES
+================================================================================
+
+REPOSITORIO GITHUB: https://github.com/SCaballero427/detector-heian-shodan.git
+APP EN CLOUDFLARE: https://evaluacion-katas-karate.pages.dev
+ENLACE DIRECTO SENSEI: https://evaluacion-katas-karate.pages.dev/?sensei
+
+================================================================================
+  PASO A PASO PARA ACTUALIZAR (ejecutar en tu terminal):
+================================================================================
+
+PASO 1: Entrar a la carpeta del proyecto
+--------------------------------------------------------------------------------
+cd "C:\Users\sergi\Desktop\Detector Heian Shodan explicado"
+
+PASO 2: Verificar estado de git
+--------------------------------------------------------------------------------
+git status
+
+PASO 3: Agregar todos los cambios
+--------------------------------------------------------------------------------
+git add .
+
+PASO 4: Crear commit con descripción del cambio
+--------------------------------------------------------------------------------
+git commit -m "descripción del cambio que hiciste"
+
+PASO 5: Subir cambios a GitHub (esto activa el despliegue automático en Cloudflare)
+--------------------------------------------------------------------------------
+git push origin main
+
+================================================================================
+  NOTAS IMPORTANTES:
+================================================================================
+
+- Después del "git push", Cloudflare Pages despliega automáticamente en 1-2 minutos.
+- Tu app queda disponible en: https://evaluacion-katas-karate.pages.dev
+- Para entrar directo como Sensei: https://evaluacion-katas-karate.pages.dev/?sensei
+- Los archivos de la app web están en: app/web/ (root directory configurado en Cloudflare)
+- Si la página no se actualiza, revisa https://dash.cloudflare.com/ -> Workers & Pages -> Deployments
+
+================================================================================

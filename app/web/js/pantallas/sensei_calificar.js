@@ -15,7 +15,7 @@ const ERRORES = ['Postura / base', 'Altura de cadera', 'Brazo / técnica', 'Kime
 const NOTAS = ['Mal', 'Flojo', 'Aceptable', 'Bien', 'Excelente'];
 // repetir: el tramo del movimiento elegido se reproduce en bucle; corrigiendo: el cuadro «Corregir tramo» abierto;
 // comentario: el campo de comentario abierto en este movimiento
-const C = { g: null, sel: 1, notas: {}, E: null, A: 0, D: 1, bucle: false, esqueleto: true, repetir: true, corrigiendo: false, comentario: false, arrastrando: false };
+const C = { g: null, sel: 1, notas: {}, E: null, A: 0, D: 1, bucle: false, esqueleto: true, repetir: false, corrigiendo: false, comentario: false, arrastrando: false };
 const CAL_PENDIENTES = new Map();  // `${grabación}:${movimiento}` -> {temporizador, grabacion, movimiento, datos}
 const CAL_FALLIDAS = new Map();    // lo que no se pudo guardar (sin conexión): se reintenta
 let calGuardando = 0;
