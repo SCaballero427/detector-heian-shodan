@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:pbfklsylajzvmddqshnv.supabase.co)",
+      "Bash(git --version)",
+      "Bash(npm --version)",
+      "Bash(npx wrangler *)",
+      "Bash(wrangler --version)",
+      "Bash(git init *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git config *)"
+    ]
+  }
+}
