@@ -1,0 +1,3 @@
+MediaPipe Tasks Vision 1.2.2 (npm @mediapipe/tasks-vision), licencia Apache-2.0.
+Misma versión que el paquete mediapipe de Python del proyecto: no cambiarla sin volver a comprobar los esqueletos.
+Solo se copian vision_bundle.mjs y wasm/vision_wasm_internal.{js,wasm}.

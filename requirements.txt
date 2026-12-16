@@ -1,0 +1,13 @@
+# Paquetes de Python del proyecto, con las versiones con las que se probó (Python 3.11).
+# Instalar en un entorno nuevo:   python -m venv .venv   y luego   .venv\Scripts\python.exe -m pip install -r requirements.txt
+mediapipe==1.2.2          # esqueleto (no cambiar de versión sin volver a sacar todos los esqueletos)
+numpy==2.4.6
+scipy==1.17.1             # mediana para quitar saltos
+scikit-learn==1.9.1       # el detector (HistGradientBoostingClassifier). Ojo: el notebook 5 lee sus internos
+joblib==1.6.0             # guardar el modelo
+opencv-python==5.0.0.93   # leer videos, recortes, ventana de etiquetado
+pillow==13.0.0            # escribir textos con acentos
+matplotlib==3.11.2        # gráficos de los notebooks
+imageio-ffmpeg==0.8.1     # escribir videos .mp4
+yt-dlp==2026.11.23        # descargar videos de YouTube (notebook 1)
+ipykernel==7.4.0          # ejecutar los notebooks en VS Code

@@ -1,0 +1,19 @@
+# Large data files - not in git
+datos/esqueletos/*.npz
+datos/kime/*.csv
+datos/videos.csv
+videos/**
+videos_explicativos/**
+modelos/**
+*.ipynb
+__pycache__/
+*.pyc
+.env
+.DS_Store
+Thumbs.db
+.node_modules/
+app/android/.gradle/
+app/android/build/
+app/android/local.properties
+# Python outputs
+resultados/**

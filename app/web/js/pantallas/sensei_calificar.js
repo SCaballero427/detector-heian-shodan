@@ -1,0 +1,345 @@
+// Pantalla p-calificar (sensei): calificar cada movimiento de una grabación (nota, errores, comentario y tramo).
+import { describir, prepararEsqueleto } from '../modelo.js';
+import { describirMovimiento } from '../kata.js';
+import { dibujarEsqueleto, iniciarPose } from '../pose.js';
+import * as nube from '../nube.js';
+import { esqueletoDeAnalisis } from '../compartir.js';
+import { $, esc, fechaCorta, mmss } from '../util.js';
+import { M, modeloListo } from '../estado.js';
+import { actual, ir, salir, volver } from '../navegacion.js';
+import { desfaseVideo } from '../analisis.js';
+
+// ============================================================================ sensei: calificar una grabación
+// Los tiempos (tramos, esqueleto) van en segundos del video original; en el video compartido son t + C.A.
+const ERRORES = ['Postura / base', 'Altura de cadera', 'Brazo / técnica', 'Kime', 'Mirada', 'Equilibrio', 'Ritmo', 'Lado o técnica equivocada'];
+const NOTAS = ['Mal', 'Flojo', 'Aceptable', 'Bien', 'Excelente'];
+// repetir: el tramo del movimiento elegido se reproduce en bucle; corrigiendo: el cuadro «Corregir tramo» abierto;
+// comentario: el campo de comentario abierto en este movimiento
+const C = { g: null, sel: 1, notas: {}, E: null, A: 0, D: 1, bucle: false, esqueleto: true, repetir: true, corrigiendo: false, comentario: false, arrastrando: false };
+const CAL_PENDIENTES = new Map();  // `${grabación}:${movimiento}` -> {temporizador, grabacion, movimiento, datos}
+const CAL_FALLIDAS = new Map();    // lo que no se pudo guardar (sin conexión): se reintenta
+let calGuardando = 0;
+const cv = $('cal-video'), calCtx = $('cal-lienzo').getContext('2d');
+const segundos = (s) => s.toFixed(2).replace('.', ',');
+
+/** Las grabaciones subidas antes de medir el desfase de la copia lo traen mal (el esqueleto va por delante de la
+ *  persona): se mide aquí, igual que al grabar, y se recuerda en este dispositivo para no repetirlo. */
+async function sincronizarCal(g, id) {
+  try {
+    const [video] = await Promise.all([fetch(g.videoUrl).then((r) => r.blob()), iniciarPose()]);
+    const a = await desfaseVideo(video, esqueletoDeAnalisis(g.analisis));
+    if (a == null) return;
+    localStorage.setItem(`kata.adelanto.${id}`, String(a));
+    if (C.g === g) { C.A = a; pintarCalificar(); }
+  } catch (e) { console.warn(e); }
+}
+
+export async function abrirCalificar(id) {
+  ir('p-calificar');
+  Object.assign(C, { g: null, sel: 1, notas: {}, E: null, A: 0, D: 1, repetir: true, comentario: false });
+  $('btn-cal-tramo').setAttribute('aria-pressed', 'true');
+  $('btn-cal-lento').setAttribute('aria-pressed', 'false');
+  cv.playbackRate = 1;
+  $('cal-cargando').hidden = false;
+  $('cal-cargando').textContent = 'Cargando la grabación…';
+  ['cal-nombre', 'cal-detalle', 'cal-hechos', 'cal-num', 'cal-mov', 'cal-desc', 'cal-tramo-texto', 'cal-escala-mov', 'cal-escala-fin'].forEach((x) => { $(x).textContent = ''; });
+  $('cal-modelo').innerHTML = '';
+  $('cal-celdas').innerHTML = '';
+  estadoGuardado();
+  cv.removeAttribute('src');
+  cv.load();
+  try {
+    const [g] = await Promise.all([nube.abrirParaCalificar(id), modeloListo]);
+    if (actual !== 'p-calificar') return;
+    C.g = g;
+    for (const [n, c] of Object.entries(g.calificaciones)) {
+      C.notas[n] = { nota: c.nota, errores: c.errores || [], comentario: c.comentario || '', inicio_s: c.inicio_s, fin_s: c.fin_s };
+    }
+    C.A = g.analisis?.adelanto_video || 0;
+    const medirDesfase = !g.analisis?.adelanto_medido;
+    if (medirDesfase && Number.isFinite(parseFloat(localStorage.getItem(`kata.adelanto.${id}`)))) {
+      C.A = parseFloat(localStorage.getItem(`kata.adelanto.${id}`));
+    }
+    try { C.E = prepararEsqueleto(M, esqueletoDeAnalisis(g.analisis)); } catch (e) { console.warn(e); }
+    C.D = Math.max(g.duracion || 0, 1);
+    $('cal-nombre').textContent = g.estudiante;
+    $('cal-detalle').textContent = `Heian Shodan · ${fechaCorta(g.grabada)} · ${mmss(g.duracion || 0)}`;
+    C.sel = (g.resultado.movimientos.find((m) => C.notas[m.numero]?.nota == null) || g.resultado.movimientos[0]).numero;
+    $('cal-cargando').textContent = 'Cargando el video…';
+    cv.src = g.videoUrl;
+    await new Promise((ok) => { cv.onloadedmetadata = ok; cv.onerror = ok; setTimeout(ok, 20000); });
+    if (cv.error) throw new Error('No se pudo cargar el video.');
+    if (cv.duration === Infinity) {  // los webm del grabador no traen la duración
+      cv.currentTime = 1e9;
+      await new Promise((ok) => { cv.ondurationchange = ok; setTimeout(ok, 3000); });
+    }
+    if (Number.isFinite(cv.duration) && cv.duration > 0) C.D = Math.max(C.D, cv.duration - C.A);
+    if (actual !== 'p-calificar' || C.g !== g) return;
+    $('cal-cargando').hidden = true;
+    pintarCalificar(true);
+    estadoGuardado();
+    if (!C.bucle) { C.bucle = true; requestAnimationFrame(bucleCalificar); }
+    if (medirDesfase && localStorage.getItem(`kata.adelanto.${id}`) == null) sincronizarCal(g, id);
+    if (C.repetir) reproducirTramo();
+  } catch (e) {
+    console.warn(e);
+    $('cal-cargando').textContent = `No se pudo abrir: ${nube.textoError(e)}`;
+  }
+}
+salir['p-calificar'] = () => { C.bucle = false; C.arrastrando = false; cv.pause(); guardarCalificacionesYa(); };
+
+const movCal = (n) => C.g.resultado.movimientos[n - 1];
+function tramoModelo(n) {
+  const m = movCal(n), k = m.momento ?? ((n - 0.5) / 21) * C.D;
+  return [m.inicio ?? k - 0.3, m.fin ?? k + 0.3];
+}
+function tramoCal(n) {
+  const [a, b] = tramoModelo(n), c = C.notas[n];
+  return [c?.inicio_s ?? a, c?.fin_s ?? b];
+}
+const corregido = (n) => C.notas[n]?.inicio_s != null || C.notas[n]?.fin_s != null;
+const calificados = () => Object.values(C.notas).filter((c) => c.nota != null).length;
+const pctLinea = (t) => `${(100 * Math.min(Math.max(t, 0), C.D)) / C.D}%`;
+/** Lo que dijo el modelo de un movimiento: lo mismo que ve el estudiante en su repetición. */
+function dichoModelo(m) {
+  if (m.estado === 'no') return ['<span class="signo no">?</span>No reconocido'];
+  if (!m.problemas?.length) return ['<span class="signo ok">✓</span>Bien'];
+  return m.problemas.map((p) => `<span class="signo">✗</span>${esc(describir(p.articulacion, p.dif).error)}`);
+}
+function reproducirTramo() {
+  cv.currentTime = Math.max(0, tramoCal(C.sel)[0] - 0.2 + C.A);
+  cv.play().catch(() => {});
+}
+
+function pintarCalificar(saltar = false) {
+  if (!C.g) return;
+  const n = C.sel, m = movCal(n), c = C.notas[n] || {}, movs = C.g.resultado.movimientos;
+  const [a, b] = tramoCal(n);
+  // línea de tiempo: solo el tramo del movimiento que se ve
+  $('cal-barra-tramo').style.left = pctLinea(a);
+  $('cal-barra-tramo').style.width = `${(100 * Math.max(b - a, 0)) / C.D}%`;
+  $('cal-escala-mov').textContent = `En naranja, el movimiento ${n}`;
+  $('cal-escala-fin').textContent = mmss(C.D);
+  // los 21 movimientos: la nota del sensei y una marca si el modelo vio un error o no lo reconoció
+  const celdas = $('cal-celdas');
+  celdas.innerHTML = '';
+  for (const mm of movs) {
+    const nota = C.notas[mm.numero]?.nota;
+    const el = document.createElement('button');
+    el.className = mm.numero === n ? 'elegido' : nota != null ? 'hecho' : '';
+    const marca = mm.estado === 'no' ? '<em class="marca-modelo no" aria-hidden="true">?</em>'
+      : mm.estado !== 'bien' ? '<em class="marca-modelo" aria-hidden="true">✗</em>' : '';
+    el.innerHTML = `<span>${mm.numero}</span><b>${nota ?? ''}</b>${marca}`;
+    const modelo = mm.estado === 'no' ? ', el modelo no lo reconoció' : mm.estado !== 'bien' ? ', el modelo vio un error' : '';
+    el.setAttribute('aria-label', `Movimiento ${mm.numero}${nota != null ? `: nota ${nota}` : ''}${modelo}`);
+    el.onclick = () => elegirCal(mm.numero, true);
+    celdas.append(el);
+  }
+  if (saltar && celdas.scrollWidth > celdas.clientWidth) {  // en el teléfono la fila se desliza: el elegido, a la vista
+    const r = celdas.children[n - 1].getBoundingClientRect(), rc = celdas.getBoundingClientRect();
+    celdas.scrollBy({ left: r.left - rc.left - (rc.width - r.width) / 2, behavior: 'smooth' });
+  }
+  const d = describirMovimiento(M.movimientos[n - 1], m.posicion);
+  $('cal-num').textContent = `Movimiento ${n} de 21`;
+  $('cal-mov').textContent = d.nombre;
+  $('cal-desc').textContent = d.descripcion;
+  $('cal-modelo').innerHTML = `<span class="sobre">Según el modelo</span>${dichoModelo(m).map((x) => `<div class="dicho">${x}</div>`).join('')}`;
+  const notas = $('cal-notas');
+  notas.innerHTML = '';
+  NOTAS.forEach((etq, i) => {
+    const el = document.createElement('button');
+    el.setAttribute('aria-pressed', String(c.nota === i + 1));
+    el.innerHTML = `<b>${i + 1}</b><span>${etq}</span>`;
+    el.onclick = () => cambiarCal({ nota: c.nota === i + 1 ? null : i + 1 });
+    notas.append(el);
+  });
+  const errores = $('cal-errores');
+  errores.innerHTML = '';
+  for (const e of ERRORES) {
+    const on = (c.errores || []).includes(e);
+    const el = document.createElement('button');
+    el.setAttribute('aria-pressed', String(on));
+    el.textContent = e;
+    el.onclick = () => cambiarCal({ errores: on ? c.errores.filter((x) => x !== e) : [...(c.errores || []), e] });
+    errores.append(el);
+  }
+  const caja = $('cal-comentario'), deQuien = `${C.g.id}:${n}`;
+  if (caja.dataset.mov !== deQuien || document.activeElement !== caja) {  // sin pisar lo que se está escribiendo
+    caja.value = c.comentario || '';
+    caja.dataset.mov = deQuien;
+  }
+  const conComentario = C.comentario || !!c.comentario;
+  $('cal-caja-comentario').hidden = !conComentario;
+  $('btn-cal-comentario').hidden = conComentario;
+  const hechos = calificados();
+  $('cal-hechos').textContent = `${hechos} de 21 calificados`;
+  $('cal-progreso').style.width = `${(100 * hechos) / 21}%`;
+  $('btn-cal-siguiente').textContent = n < 21 ? 'Siguiente movimiento →' : 'Volver a la lista';
+  $('btn-cal-anterior').disabled = n === 1;
+  $('btn-cal-siguiente-mov').disabled = n === 21;
+  const origen = corregido(n) ? 'corregido' : m.aprox ? 'aproximado' : 'marcado por el modelo';
+  $('cal-tramo-texto').textContent = `Tramo ${segundos(a)}–${segundos(b)} s · ${origen}`;
+  $('cal-tramo').hidden = !C.corrigiendo;
+  $('btn-cal-corregir').textContent = C.corrigiendo ? 'Cerrar' : 'Corregir tramo';
+  $('btn-cal-corregir').setAttribute('aria-expanded', String(C.corrigiendo));
+  $('btn-cal-deshacer').hidden = !corregido(n);
+  if (saltar) { cv.pause(); cv.currentTime = Math.max(0, a + C.A); }
+}
+function elegirCal(n, saltar = false) {
+  const nuevo = Math.min(21, Math.max(1, n));
+  if (nuevo !== C.sel) C.comentario = false;
+  C.sel = nuevo;
+  pintarCalificar(saltar);
+  if (C.repetir) reproducirTramo();
+}
+function cambiarCal(cambios) {
+  const n = C.sel;
+  C.notas[n] = { nota: null, errores: [], comentario: '', inicio_s: null, fin_s: null, ...C.notas[n], ...cambios };
+  const clave = `${C.g.id}:${n}`;
+  clearTimeout(CAL_PENDIENTES.get(clave)?.temporizador);
+  const p = { grabacion: C.g.id, movimiento: n, datos: { ...C.notas[n] } };
+  p.temporizador = setTimeout(() => guardarCal(clave), 700);
+  CAL_PENDIENTES.set(clave, p);
+  estadoGuardado();
+  pintarCalificar();
+}
+async function guardarCal(clave) {
+  const p = CAL_PENDIENTES.get(clave) || CAL_FALLIDAS.get(clave);
+  if (!p) return;
+  clearTimeout(p.temporizador);
+  CAL_PENDIENTES.delete(clave);
+  calGuardando++;
+  estadoGuardado();
+  try {
+    await nube.guardarCalificacion(p.grabacion, p.movimiento, p.datos);
+    if (CAL_FALLIDAS.get(clave) === p) CAL_FALLIDAS.delete(clave);
+  } catch (e) {
+    console.warn(e);
+    if (!CAL_PENDIENTES.has(clave)) CAL_FALLIDAS.set(clave, p);
+  } finally {
+    calGuardando--;
+    estadoGuardado();
+  }
+}
+function guardarCalificacionesYa() { for (const clave of [...CAL_PENDIENTES.keys()]) guardarCal(clave); }
+export function reintentarCalificaciones() { for (const clave of [...CAL_FALLIDAS.keys()]) guardarCal(clave); }
+function estadoGuardado() {
+  const el = $('cal-guardado');
+  const fallo = CAL_FALLIDAS.size > 0;
+  el.classList.toggle('error', fallo);
+  el.textContent = calGuardando || CAL_PENDIENTES.size ? 'Guardando…' : fallo ? 'No se guardó · reintentar' : C.g ? '✓ Guardado' : '';
+}
+$('cal-guardado').onclick = () => { if (CAL_FALLIDAS.size) reintentarCalificaciones(); };
+$('cal-comentario').addEventListener('input', (e) => { if (C.g) cambiarCal({ comentario: e.target.value.slice(0, 2000) }); });
+$('btn-cal-comentario').onclick = () => {
+  if (!C.g) return;
+  C.comentario = true;
+  pintarCalificar();
+  $('cal-comentario').focus();
+};
+// ---------------------------------------------------------------- corregir el tramo del movimiento
+$('btn-cal-corregir').onclick = () => { C.corrigiendo = !C.corrigiendo; pintarCalificar(); };
+$('btn-cal-deshacer').onclick = () => { if (C.g) cambiarCal({ inicio_s: null, fin_s: null }); };
+/** «Empieza aquí» / «Termina aquí»: el borde pasa al fotograma que se ve. Si queda al revés, se mueve el otro. */
+function marcarBorde(inicio) {
+  if (!C.g) return;
+  cv.pause();
+  const t = Math.min(Math.max(cv.currentTime - C.A, 0), C.D);
+  let [a, f] = tramoCal(C.sel);
+  const largo = Math.max(f - a, 0.3);
+  if (inicio) { a = t; if (f < a + 0.08) f = Math.min(C.D, a + largo); } else { f = t; if (a > f - 0.08) a = Math.max(0, f - largo); }
+  cambiarCal({ inicio_s: Math.round(a * 100) / 100, fin_s: Math.round(f * 100) / 100 });
+}
+$('btn-cal-empieza').onclick = () => marcarBorde(true);
+$('btn-cal-termina').onclick = () => marcarBorde(false);
+document.querySelectorAll('[data-ajuste]').forEach((b) => {
+  b.onclick = () => {
+    if (!C.g) return;
+    const paso = Number(b.dataset.paso), inicio = b.dataset.ajuste === 'inicio';
+    let [a, f] = tramoCal(C.sel);
+    if (inicio) a = Math.min(Math.max(0, a + paso), f - 0.08); else f = Math.max(Math.min(C.D, f + paso), a + 0.08);
+    a = Math.round(a * 100) / 100;
+    f = Math.round(f * 100) / 100;
+    cambiarCal({ inicio_s: a, fin_s: f });
+    cv.pause();
+    cv.currentTime = Math.max(0, (inicio ? a : f) + C.A);  // se ve el fotograma del borde que se movió
+  };
+});
+// ---------------------------------------------------------------- video
+$('btn-cal-anterior').onclick = () => elegirCal(C.sel - 1, true);
+$('btn-cal-siguiente-mov').onclick = () => elegirCal(C.sel + 1, true);
+$('btn-cal-siguiente').onclick = () => { if (C.sel < 21) elegirCal(C.sel + 1, true); else volver(); };
+$('btn-cal-play').onclick = () => {
+  if (!C.g) return;
+  if (cv.paused) { if (cv.ended) cv.currentTime = 0; cv.play().catch(() => {}); } else cv.pause();
+};
+const ICONO_PLAY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>';
+const ICONO_PAUSA = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+cv.addEventListener('play', () => { $('btn-cal-play').innerHTML = ICONO_PAUSA; $('btn-cal-play').setAttribute('aria-label', 'Pausa'); });
+cv.addEventListener('pause', () => { $('btn-cal-play').innerHTML = ICONO_PLAY; $('btn-cal-play').setAttribute('aria-label', 'Reproducir'); });
+$('btn-cal-tramo').onclick = (e) => {
+  if (!C.g) return;
+  C.repetir = !C.repetir;
+  e.currentTarget.setAttribute('aria-pressed', String(C.repetir));
+  if (C.repetir) reproducirTramo();
+};
+$('btn-cal-lento').onclick = (e) => {
+  const lento = cv.playbackRate !== 0.5;
+  cv.playbackRate = lento ? 0.5 : 1;
+  e.currentTarget.setAttribute('aria-pressed', String(lento));
+};
+$('btn-cal-esqueleto').onclick = (e) => {
+  C.esqueleto = !C.esqueleto;
+  e.currentTarget.textContent = `Esqueleto: ${C.esqueleto ? 'sí' : 'no'}`;
+  e.currentTarget.setAttribute('aria-pressed', String(C.esqueleto));
+};
+// línea de tiempo: tocar o arrastrar para ir a cualquier momento
+const calBarra = $('cal-barra');
+function buscarCal(e) {
+  const r = calBarra.getBoundingClientRect();
+  cv.currentTime = Math.max(0, Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * C.D + C.A);
+}
+calBarra.addEventListener('pointerdown', (e) => {
+  if (!C.g) return;
+  C.arrastrando = true;
+  calBarra.setPointerCapture(e.pointerId);
+  buscarCal(e);
+});
+calBarra.addEventListener('pointermove', (e) => { if (C.arrastrando) buscarCal(e); });
+calBarra.addEventListener('pointerup', () => { C.arrastrando = false; });
+calBarra.addEventListener('pointercancel', () => { C.arrastrando = false; });
+calBarra.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') cv.currentTime += 1;
+  if (e.key === 'ArrowLeft') cv.currentTime = Math.max(0, cv.currentTime - 1);
+});
+function bucleCalificar() {
+  if (!C.bucle) return;
+  if (C.g) {
+    const t = cv.currentTime - C.A;
+    $('cal-cabezal').style.left = pctLinea(t);
+    $('cal-barra-hecha').style.width = pctLinea(t);
+    $('cal-tiempo').textContent = `${mmss(Math.max(0, t))} / ${mmss(C.D)}`;
+    if (C.repetir && !cv.paused && !C.arrastrando) {
+      const [a, b] = tramoCal(C.sel);
+      if (t > b + 0.25 || t < a - 0.6) cv.currentTime = Math.max(0, a - 0.2 + C.A);
+    }
+    const caja = $('cal-caja'), lienzo = $('cal-lienzo'), dpr = window.devicePixelRatio || 1;
+    const W = Math.round(caja.clientWidth * dpr), H = Math.round(caja.clientHeight * dpr);
+    if (lienzo.width !== W || lienzo.height !== H) { lienzo.width = W; lienzo.height = H; }
+    calCtx.clearRect(0, 0, W, H);
+    const E = C.E;
+    if (C.esqueleto && E?.T) {
+      const i = Math.round((t - E.t[0]) * M.fps);
+      if (i >= 0 && i < E.T && E.hay[i]) {
+        const aspecto = (cv.videoWidth || 16) / (cv.videoHeight || 9);
+        let w = W, h = W / aspecto;
+        if (h > H) { h = H; w = H * aspecto; }
+        calCtx.save();
+        calCtx.translate((W - w) / 2, (H - h) / 2);
+        dibujarEsqueleto(calCtx, E.img.subarray(i * 99, i * 99 + 99), w, h, { grosor: 2 * dpr });
+        calCtx.restore();
+      }
+    }
+  }
+  requestAnimationFrame(bucleCalificar);
+}

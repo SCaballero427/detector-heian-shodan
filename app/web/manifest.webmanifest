@@ -1,0 +1,10 @@
+{
+  "name": "Karate",
+  "short_name": "Karate",
+  "description": "Graba tu Heian Shodan y recibe una evaluación de cada movimiento.",
+  "lang": "es",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#18794E"
+}
