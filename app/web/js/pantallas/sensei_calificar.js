@@ -256,7 +256,7 @@ function pintarCalificar(saltar = false) {
     el.textContent = e;
     el.onclick = () => cambiarCal({ errores: on ? c.errores.filter((x) => x !== e) : [...(c.errores || []), e] });
     errores.append(el);
-  });
+  }
   const caja = $('cal-comentario'), deQuien = `${C.g.id}:${n}`;
   if (caja.dataset.mov !== deQuien || document.activeElement !== caja) {
     caja.value = c.comentario || '';
