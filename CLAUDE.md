@@ -130,6 +130,34 @@ cd app/android
 
 The web assets are packaged from `../web` via `assets.srcDir` in `app/build.gradle.kts` — changes to `app/web/` reflect immediately on rebuild.
 
+### Deploy to Production (Cloudflare Pages)
+
+```bash
+git add .
+git commit -m "descripción del cambio"
+git push origin main
+# Cloudflare Pages auto-deploys in ~1-2 minutes
+```
+
+- **Production URL**: https://evaluacion-katas-karate.pages.dev
+- **Sensei direct link**: https://evaluacion-katas-karate.pages.dev/?sensei
+- Cloudflare root directory is set to `app/web/`, so only web files are deployed.
+- Monitor deployments at https://dash.cloudflare.com/ → Workers & Pages → Deployments
+
+### Python ML Pipeline (model retraining)
+
+Jupyter notebooks run in sequence; `herramientas/` is a local package imported by all of them:
+
+```
+1_extraer_esqueleto.ipynb   → videos → MediaPipe skeletons → datos/esqueletos/*.npz
+2_etiquetar.ipynb           → label kime frames → datos/kime/*.csv  (also: 2_ventana_etiquetado.py GUI)
+3_entrenar.ipynb            → train gradient-boosted model → modelos/detector_posiciones.joblib
+4_probar_video.ipynb        → evaluate a video against the trained model
+5_exportar_modelo_app.py    → export model to app/web/modelo/detector.json
+```
+
+Install Python deps: `pip install -r requirements.txt`
+
 ---
 
 ## Important Files to Know

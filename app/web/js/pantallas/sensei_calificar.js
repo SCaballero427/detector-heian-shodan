@@ -40,7 +40,6 @@ let calGuardando = 0;
 
 const cv = $('cal-video'), calCtx = $('cal-lienzo').getContext('2d');
 const segundos = (s) => s.toFixed(2).replace('.', ',');
-const marcasPosiciones = $('cal-marcas'); // contenedor de puntos en el slider
 
 /** Las grabaciones subidas antes de medir el desfase de la copia lo traen mal (el esqueleto va por delante de la
  *  persona): se mide aquí, igual que al grabar, y se recuerda en este dispositivo para no repetirlo. */
@@ -153,9 +152,10 @@ function reproducirTramo() {
 
 /** Dibuja los puntos numerados en el slider para los movimientos ya definidos */
 function renderizarMarcasSlider() {
-  marcasPosiciones.innerHTML = '';
+  const marcas = $('cal-marcas');
+  if (!marcas) return;
+  marcas.innerHTML = '';
   const D = C.D || 1;
-  const barraRect = $('cal-barra').getBoundingClientRect();
   // Movimientos ya definidos (tienen nota o punto manual)
   for (let n = 1; n <= totalMovimientos; n++) {
     const t = C.movimientosDefinidos[n] ?? (C.notas[n]?.inicio_s ?? null);
@@ -168,7 +168,7 @@ function renderizarMarcasSlider() {
     punto.title = `Movimiento ${n} en ${segundos(t)}s`;
     // Si es el movimiento actual, destacar
     if (n === C.sel) punto.classList.add('actual');
-    marcasPosiciones.appendChild(punto);
+    marcas.appendChild(punto);
   }
 }
 
