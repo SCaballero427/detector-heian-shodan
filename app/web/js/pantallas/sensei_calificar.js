@@ -1,5 +1,5 @@
 // Pantalla p-calificar (sensei): califica las 21 posiciones que el admin ya marcó en el video. Cada posición se
-// reproduce una vez como un tramo de unos 3 s centrado en su marca; el botón de reproducir da el video completo.
+// reproduce como un tramo de unos 3 s centrado en su marca (hasta cambiar de posición); "Todo desde el inicio" reproduce el video completo.
 import { prepararEsqueleto } from '../modelo.js';
 import { describirMovimiento } from '../kata.js';
 import { dibujarEsqueleto, iniciarPose } from '../pose.js';
@@ -27,7 +27,7 @@ const C = {
   esqueleto: true,   // mostrar esqueleto en el canvas
   repetir: false,    // repetir el tramo de la posición en bucle
   comentario: false, // campo de comentario abierto
-  clip: null,        // { a, b }: tramo de la posición que se está reproduciendo una vez
+  limitar: true,     // true: la reproducción se para al final del tramo de la posición seleccionada
 };
 const CAL_PENDIENTES = new Map();  // `${grabación}:${movimiento}` -> {temporizador, grabacion, movimiento, datos}
 const CAL_FALLIDAS = new Map();    // lo que no se pudo guardar (sin conexión): se reintenta
@@ -59,7 +59,7 @@ async function sincronizarCal(g, id) {
 
 export async function abrirCalificar(id) {
   ir('p-calificar');
-  Object.assign(C, { g: null, sel: 1, notas: {}, P: [], E: null, A: 0, repetir: false, comentario: false, clip: null });
+  Object.assign(C, { g: null, sel: 1, notas: {}, P: [], E: null, A: 0, repetir: false, comentario: false, limitar: true });
   $('btn-cal-tramo').setAttribute('aria-pressed', 'false');
   $('btn-cal-lento').setAttribute('aria-pressed', 'false');
   cv.playbackRate = 1;
@@ -110,18 +110,18 @@ export async function abrirCalificar(id) {
   }
 }
 
-salir['p-calificar'] = () => { C.bucle = false; C.clip = null; cv.pause(); guardarCalificacionesYa(); };
+salir['p-calificar'] = () => { C.bucle = false; cv.pause(); guardarCalificacionesYa(); };
 
 /** Va a la posición n. Con `reproducir`, la reproduce una vez de principio a fin de su tramo. */
 function irPosicion(n, reproducir = true) {
   C.sel = Math.min(totalMovimientos, Math.max(1, n));
   C.comentario = false;
+  C.limitar = true;
   cv.pause();
-  C.clip = null;
   const v = ventana(C.sel);
   if (v) {
     cv.currentTime = v.a;
-    if (reproducir) { C.clip = v; cv.play().catch(() => {}); }
+    if (reproducir) cv.play().catch(() => {});
   }
   pintarCalificar();
 }
@@ -133,9 +133,10 @@ function bucleCalificar() {
     $('cal-cabezal').style.left = pctVideo(t);
     $('cal-barra-hecha').style.width = pctVideo(t);
     $('cal-tiempo').textContent = `${mmss(t)} / ${mmss(duracionVideo())}`;
-    if (C.clip && !cv.paused && t >= C.clip.b) {
-      if (C.repetir) cv.currentTime = C.clip.a;
-      else { C.clip = null; cv.pause(); }
+    const v = C.limitar && ventana(C.sel);
+    if (v && !cv.paused && t >= v.b) {
+      if (C.repetir) cv.currentTime = v.a;
+      else cv.pause();
     }
     const caja = $('cal-caja'), lienzo = $('cal-lienzo'), dpr = window.devicePixelRatio || 1;
     const W = Math.round(caja.clientWidth * dpr), H = Math.round(caja.clientHeight * dpr);
@@ -161,7 +162,7 @@ function bucleCalificar() {
 // ---------------------------------------------------------------- línea de tiempo: el admin marca las posiciones
 const buscarCal = (e) => {
   const r = calBarra.getBoundingClientRect();
-  C.clip = null;
+  C.limitar = false;
   cv.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * duracionVideo();
 };
 calBarra.addEventListener('pointerdown', (e) => {
@@ -318,8 +319,18 @@ $('btn-cal-siguiente').onclick = () => { if (C.sel < totalMovimientos) irPosicio
 
 $('btn-cal-play').onclick = () => {
   if (!C.g) return;
-  C.clip = null;
-  if (cv.paused) { if (cv.ended) cv.currentTime = 0; cv.play().catch(() => {}); } else cv.pause();
+  if (!cv.paused) { cv.pause(); return; }
+  const v = C.limitar && ventana(C.sel);
+  if (v && (cv.currentTime < v.a || cv.currentTime >= v.b - 0.05)) cv.currentTime = v.a;
+  else if (cv.ended) cv.currentTime = 0;
+  cv.play().catch(() => {});
+};
+$('btn-cal-todo').onclick = () => {
+  if (!C.g) return;
+  C.limitar = false;
+  cv.pause();
+  cv.currentTime = 0;
+  cv.play().catch(() => {});
 };
 cv.addEventListener('play', () => { $('btn-cal-play').innerHTML = ICONO_PAUSA; $('btn-cal-play').setAttribute('aria-label', 'Pausa'); });
 cv.addEventListener('pause', () => { $('btn-cal-play').innerHTML = ICONO_PLAY; $('btn-cal-play').setAttribute('aria-label', 'Reproducir'); });
