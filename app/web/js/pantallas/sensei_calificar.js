@@ -1,5 +1,5 @@
 // Pantalla p-calificar (sensei): califica las 21 posiciones que el admin ya marcó en el video. Cada posición se
-// reproduce como un tramo de unos 2 s centrado en su marca (hasta cambiar de posición); "Todo desde el inicio" reproduce el video completo.
+// reproduce como un tramo de unos 1 s centrado en su marca (hasta cambiar de posición); "Todo desde el inicio" reproduce el video completo.
 import { prepararEsqueleto } from '../modelo.js';
 import { describirMovimiento } from '../kata.js';
 import { dibujarEsqueleto, iniciarPose } from '../pose.js';
@@ -14,7 +14,7 @@ import { desfaseVideo } from '../analisis.js';
 const ERRORES = ['Postura / base', 'Altura de cadera', 'Brazo / técnica', 'Kime', 'Mirada', 'Equilibrio', 'Ritmo', 'Lado o técnica equivocada'];
 const NOTAS = ['Mal', 'Flojo', 'Aceptable', 'Bien', 'Excelente'];
 const totalMovimientos = 21;
-const MEDIO_TRAMO = 1;    // segundos antes y después de la marca del admin
+const MEDIO_TRAMO = 0.5;  // segundos antes y después de la marca del admin
 
 const C = {
   g: null,           // grabación actual
