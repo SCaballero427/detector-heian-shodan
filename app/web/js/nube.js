@@ -198,12 +198,12 @@ export async function listaParaEtiquetar(kata) {
 /** Lo necesario para marcar una grabación: enlace temporal al video, sus posiciones y los nombres de los movimientos. */
 export async function abrirParaEtiquetar(id) {
   const { data: g, error } = await sb('admin').from('grabaciones')
-    .select('id, grabada, duracion_s, video, analisis, aprobada, posiciones, resultado, perfiles!estudiante(nombre)').eq('id', id).single();
+    .select('id, grabada, duracion_s, video, aprobada, posiciones, resultado, perfiles!estudiante(nombre)').eq('id', id).single();
   if (error) throw error;
   return {
     id: g.id, grabada: g.grabada, duracion: g.duracion_s, aprobada: g.aprobada, posiciones: g.posiciones || [],
     estudiante: g.perfiles?.nombre || '—', movimientos: g.resultado.movimientos.map((m) => m.posicion),
-    videoPath: g.video, analisisPath: g.analisis, videoUrl: await urlVideo(g.video),
+    videoPath: g.video, videoUrl: await urlVideo(g.video),
   };
 }
 
@@ -212,13 +212,6 @@ export async function urlVideo(ruta) {
   const { data, error } = await sb('admin').storage.from(ALMACEN).createSignedUrl(ruta, 4 * 3600);
   if (error) throw error;
   return data.signedUrl;
-}
-
-/** El análisis (esqueleto y evaluación) de una grabación compartida, para rehacer su censura sin volver a analizar. */
-export async function analisisDeGrabacion(ruta) {
-  const { data, error } = await sb('admin').storage.from(ALMACEN).download(ruta);
-  if (error) throw error;
-  return JSON.parse(await data.text());
 }
 
 /** Sustituye el video en su misma ruta: la fila, la evaluación, las posiciones y la aprobación no cambian. */

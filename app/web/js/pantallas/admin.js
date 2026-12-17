@@ -6,7 +6,9 @@ import { $, esc, fechaCorta, mmss } from '../util.js';
 import { M, modeloListo } from '../estado.js';
 import { entrar } from '../navegacion.js';
 import { describirMovimiento } from '../kata.js';
-import { esqueletoDeAnalisis, videoParaCompartir } from '../compartir.js';
+import { videoParaCompartir } from '../compartir.js';
+import { iniciarPose } from '../pose.js';
+import { abrirVideo, detectarFotogramas, empaquetar } from '../analisis.js';
 
 const CLAVE = 'kata-admin-2026';
 const KATAS = { heian_shodan: { nombre: 'Heian Shodan', posiciones: 21 } };
@@ -233,12 +235,17 @@ async function rehacerCensura(archivo) {
   $('btn-adm-rehacer').disabled = true;
   cv.pause();
   try {
-    mensaje('Leyendo el análisis…');
-    const [analisis, medida] = await Promise.all([nube.analisisDeGrabacion(AD.g.analisisPath), duracionDe(archivo)]);
+    const medida = await duracionDe(archivo);
     if (!Number.isFinite(medida) || Math.abs(medida - AD.g.duracion) > 1.5) {
       throw new Error(`Ese video dura ${seg(medida)} s y la grabación ${seg(AD.g.duracion)} s: no parece el mismo.`);
     }
-    const { video } = await videoParaCompartir({ video: archivo, crudo: esqueletoDeAnalisis(analisis), duracion: AD.g.duracion },
+    mensaje('Detectando la persona en el video…');
+    await Promise.all([iniciarPose(), modeloListo]);
+    const v = document.createElement('video');
+    await abrirVideo(v, archivo);
+    const muestras = await detectarFotogramas(v, v.duration, (p) => mensaje(`Detectando la persona… ${Math.round(100 * p)} %`));
+    const crudo = empaquetar(muestras);
+    const { video } = await videoParaCompartir({ video: archivo, crudo, duracion: AD.g.duracion },
       (p) => mensaje(`Pixelando la cara… ${Math.round(100 * p)} %`));
     mensaje('Subiendo el video…');
     await nube.reemplazarVideo(AD.g.videoPath, video);
