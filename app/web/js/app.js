@@ -17,6 +17,7 @@ import './pantallas/grabaciones.js';
 import './pantallas/datos.js';
 import './pantallas/sensei_lista.js';
 import './pantallas/sensei_calificar.js';
+import './pantallas/admin.js';
 
 // ============================================================================ arranque
 async function arrancar() {
@@ -25,6 +26,7 @@ async function arrancar() {
   ir('p-rol');
   // enlace directo para los senseis: entra como Sensei en Heian Shodan, a la lista de grabaciones por calificar
   if (params.has('sensei')) elegirRol('profesor', 'heian_shodan');
+  if (params.has('admin')) ir('p-admin', { reemplazar: true });
   if (params.get('analizar')) analizarVideo(params.get('analizar'), params.get('analizar').split('/').pop());
 }
 arrancar();

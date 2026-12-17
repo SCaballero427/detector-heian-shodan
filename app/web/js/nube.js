@@ -170,6 +170,51 @@ export async function misGrabaciones() {
   return data.map((g) => ({ id: g.id, lista: g.lista, grabada: g.grabada, duracion: g.duracion_s, bien: g.bien, puntuacion: g.puntuacion }));
 }
 
+// ------------------------------------------------------------------------------------------- admin (?admin)
+/** Entra como admin en este teléfono: identidad anónima con rol admin, creada la primera vez. */
+export async function entrarAdmin() {
+  const { data } = await sb('admin').auth.getSession();
+  if (!data?.session) {
+    const { error } = await sb('admin').auth.signInAnonymously({ options: { data: { nombre: 'Admin', rol: 'admin' } } });
+    if (error) throw error;
+  }
+  const p = await perfilActual('admin');
+  if (p?.rol !== 'admin') throw new Error('Esta identidad no tiene permiso de admin.');
+  return p;
+}
+
+/** Las grabaciones compartidas con sus posiciones marcadas, de la más nueva a la más antigua. */
+export async function listaParaEtiquetar() {
+  const { data, error } = await sb('admin').from('grabaciones')
+    .select('id, grabada, duracion_s, aprobada, posiciones, perfiles!estudiante(nombre)')
+    .eq('lista', true).order('subida', { ascending: false }).limit(300);
+  if (error) throw error;
+  return data.map((g) => ({
+    id: g.id, grabada: g.grabada, duracion: g.duracion_s, aprobada: g.aprobada, posiciones: g.posiciones || [],
+    estudiante: g.perfiles?.nombre || '—',
+  }));
+}
+
+/** Lo necesario para marcar una grabación: enlace temporal al video, sus posiciones y los nombres de los movimientos. */
+export async function abrirParaEtiquetar(id) {
+  const { data: g, error } = await sb('admin').from('grabaciones')
+    .select('id, grabada, duracion_s, video, aprobada, posiciones, resultado, perfiles!estudiante(nombre)').eq('id', id).single();
+  if (error) throw error;
+  const { data: firmado, error: e2 } = await sb('admin').storage.from(ALMACEN).createSignedUrl(g.video, 4 * 3600);
+  if (e2) throw e2;
+  return {
+    id: g.id, grabada: g.grabada, duracion: g.duracion_s, aprobada: g.aprobada, posiciones: g.posiciones || [],
+    estudiante: g.perfiles?.nombre || '—', movimientos: g.resultado.movimientos.map((m) => m.posicion), videoUrl: firmado.signedUrl,
+  };
+}
+
+/** Guarda las posiciones marcadas y si la grabación queda aprobada para los senseis. */
+export async function guardarPosiciones(id, posiciones, aprobada) {
+  const { data, error } = await sb('admin').from('grabaciones').update({ posiciones, aprobada }).eq('id', id).select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('No se pudo guardar: falta el permiso de admin.');
+}
+
 // ------------------------------------------------------------------------------------------- sensei
 /** Grabaciones compartidas, de la más nueva a la más antigua, con el nombre del seito y cuántos movimientos ha
  *  calificado este sensei (solo se ven sus propias calificaciones). */
@@ -188,7 +233,7 @@ export async function grabacionesParaCalificar() {
 export async function abrirParaCalificar(id) {
   const p = await exigirPerfil('profesor');
   const { data: g, error } = await sb('profesor').from('grabaciones')
-    .select('id, kata, grabada, duracion_s, video, analisis, resultado, perfiles!estudiante(nombre)').eq('id', id).single();
+    .select('id, kata, grabada, duracion_s, video, analisis, resultado, posiciones, perfiles!estudiante(nombre)').eq('id', id).single();
   if (error) throw error;
   const [firmado, analisis, notas] = await Promise.all([
     sb('profesor').storage.from(ALMACEN).createSignedUrl(g.video, 4 * 3600),
@@ -198,7 +243,7 @@ export async function abrirParaCalificar(id) {
   for (const r of [firmado, analisis, notas]) if (r.error) throw r.error;
   return {
     id: g.id, kata: g.kata, grabada: g.grabada, duracion: g.duracion_s, estudiante: g.perfiles?.nombre || '—',
-    resultado: g.resultado, videoUrl: firmado.data.signedUrl, analisis: JSON.parse(await analisis.data.text()),
+    resultado: g.resultado, posiciones: g.posiciones || [], videoUrl: firmado.data.signedUrl, analisis: JSON.parse(await analisis.data.text()),
     calificaciones: Object.fromEntries(notas.data.map((c) => [c.movimiento, c])),
   };
 }

@@ -350,6 +350,57 @@
   </div>
 </section>
 
+<!-- ================================================================ ADMIN: POSICIONES (solo con el enlace ?admin) -->
+<section class="pantalla vertical" id="p-admin" hidden>
+  <div class="columna ancha">
+    <div class="barra-sup"><span class="marca-rol">Admin</span></div>
+    <div id="adm-acceso" hidden>
+      <h1 class="titulo">Marcar posiciones</h1>
+      <form class="campo" id="adm-form">
+        <span class="cal-titulo">Contraseña</span>
+        <input type="password" id="adm-clave" autocomplete="current-password" required>
+        <button class="btn primario" type="submit">Entrar</button>
+      </form>
+      <p class="tarjeta naranja" id="adm-error" hidden>Contraseña incorrecta.</p>
+    </div>
+    <div id="adm-lista-vista" hidden>
+      <div class="fila-entre"><h1 class="titulo">Grabaciones</h1><button class="btn secundario chico" id="btn-adm-actualizar">Actualizar</button></div>
+      <p class="tarjeta naranja" id="adm-aviso" hidden></p>
+      <div class="lista-prof" id="adm-lista"></div>
+    </div>
+    <div id="adm-etiquetar-vista" hidden>
+      <div class="fila-entre"><button class="btn secundario chico" id="btn-adm-lista">← Lista</button><span class="gris" id="adm-estado"></span></div>
+      <h2 class="titulo" id="adm-quien"></h2>
+      <div class="adm-video"><video id="adm-video" playsinline muted preload="auto"></video></div>
+      <div class="fila-entre">
+        <button class="btn secundario chico" id="adm-play">Reproducir</button>
+        <button class="btn secundario chico" id="adm-atras-paso">−0,1 s</button>
+        <button class="btn secundario chico" id="adm-adelante-paso">+0,1 s</button>
+        <span class="gris" id="adm-tiempo"></span>
+      </div>
+      <div class="cal-linea">
+        <div class="cal-barra" id="adm-barra" role="slider" aria-label="Posición en el video" tabindex="0">
+          <div class="cal-barra-hecha" id="adm-hecha"></div>
+          <div class="cal-barra-cabezal" id="adm-cabezal"></div>
+          <div class="cal-marcas" id="adm-marcas"></div>
+        </div>
+      </div>
+      <div class="adm-pos">
+        <div class="fila-entre">
+          <button class="icono-btn" id="adm-ant" aria-label="Posición anterior">‹</button>
+          <div><span class="cal-num" id="adm-num"></span><b class="cal-mov" id="adm-nombre"></b></div>
+          <button class="icono-btn" id="adm-sig" aria-label="Posición siguiente">›</button>
+        </div>
+        <p class="gris" id="adm-marca-texto"></p>
+        <div class="dos"><button class="btn primario" id="adm-marcar">Marcar aquí</button><button class="btn secundario" id="adm-quitar">Quitar marca</button></div>
+      </div>
+      <p class="gris" id="adm-cuenta"></p>
+      <p class="tarjeta naranja" id="adm-msg" hidden></p>
+      <div class="dos"><button class="btn secundario" id="btn-adm-guardar">Guardar</button><button class="btn primario" id="btn-adm-aprobar" disabled>Aprobar</button></div>
+    </div>
+  </div>
+</section>
+
 <!-- ================================================================ SENSEI: CALIFICAR -->
 <section class="pantalla calificar" id="p-calificar" hidden>
   <header class="cal-cabecera"><div class="barra-sup">
@@ -386,28 +437,20 @@
       <div class="cal-movs">
         <div class="cal-movs-cab">
           <b>Movimientos</b>
-          <div class="leyenda cal"><span><i class="hecho"></i>Calificado (con su nota)</span><span><i class="elegido"></i>El que ves</span><span><i class="falta"></i>Sin calificar</span><span><em class="marca-modelo">✗</em>El modelo vio un error</span><span><em class="marca-modelo no">?</em>El modelo no lo reconoció</span></div>
+          <div class="leyenda cal"><span><i class="hecho"></i>Calificado (con su nota)</span><span><i class="elegido"></i>El que ves</span><span><i class="falta"></i>Sin calificar</span></div>
         </div>
         <div class="cal-celdas" id="cal-celdas"></div>
       </div>
     </div>
     <div class="cal-panel">
-      <div id="cal-inicio-eval" class="cal-inicio">
-        <h2 class="titulo">Evaluación</h2>
-        <p class="gris">Vas a calificar las 21 posiciones. Para cada una, marca en el video el momento en que se hace.</p>
-        <button class="btn primario" id="btn-cal-comenzar">Iniciar evaluación</button>
-      </div>
-      <div id="cal-eval-contenido" hidden>
+      <div id="cal-eval-contenido">
         <div class="cal-nav">
         <button class="icono-btn" id="btn-cal-anterior" aria-label="Movimiento anterior"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
         <div><span class="cal-num" id="cal-num"></span><b class="cal-mov" id="cal-mov"></b><span class="cal-desc" id="cal-desc"></span></div>
         <button class="icono-btn" id="btn-cal-siguiente-mov" aria-label="Movimiento siguiente"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
-      <div class="cal-selector" id="cal-selector" hidden>
-        <span class="cal-selector-paso">Marca el momento en el video</span>
-        <p id="cal-selector-texto"></p>
-      </div>
-      <div class="cal-modelo" id="cal-modelo"></div>
+      <p class="tarjeta" id="cal-sin-marcar" hidden>El admin aún no ha marcado esta posición en el video.</p>
+      <div id="cal-evaluacion">
       <div class="grupo">
         <b class="cal-titulo">Nota</b>
         <div class="cinco" id="cal-notas"></div>
@@ -419,25 +462,6 @@
       <button class="enlace cal-abrir" id="btn-cal-comentario">+ Añadir comentario</button>
       <label class="campo" id="cal-caja-comentario" hidden><span class="cal-titulo">Comentario</span><textarea id="cal-comentario" rows="3" maxlength="2000"></textarea></label>
       <div class="cal-siguiente" id="cal-siguiente-caja" hidden><button class="btn primario" id="btn-cal-siguiente">Siguiente posición →</button></div>
-      <div class="cal-tramo-fila">
-        <span id="cal-tramo-texto"></span>
-        <button class="enlace" id="btn-cal-corregir" aria-expanded="false">Corregir tramo</button>
-      </div>
-      <div class="cal-tramo" id="cal-tramo" hidden>
-        <span>Pausa el video donde empieza o termina el movimiento y pulsa:</span>
-        <div class="dos">
-          <button class="btn secundario chico" id="btn-cal-empieza">Empieza aquí</button>
-          <button class="btn secundario chico" id="btn-cal-termina">Termina aquí</button>
-        </div>
-        <div class="fila-ajuste">
-          <span class="gris">Afinar: inicio</span>
-          <button data-ajuste="inicio" data-paso="-0.04" aria-label="Adelantar el inicio">−</button>
-          <button data-ajuste="inicio" data-paso="0.04" aria-label="Retrasar el inicio">+</button>
-          <span class="gris separa">fin</span>
-          <button data-ajuste="fin" data-paso="-0.04" aria-label="Adelantar el fin">−</button>
-          <button data-ajuste="fin" data-paso="0.04" aria-label="Retrasar el fin">+</button>
-        </div>
-        <button class="enlace" id="btn-cal-deshacer" hidden>Deshacer (volver al del modelo)</button>
       </div>
     </div>
   </div>
