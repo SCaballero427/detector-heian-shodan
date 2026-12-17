@@ -184,6 +184,13 @@ create policy "grabaciones: reemplazar en mi carpeta" on storage.objects for upd
 drop policy if exists "grabaciones: borrar de mi carpeta" on storage.objects;
 create policy "grabaciones: borrar de mi carpeta" on storage.objects for delete to authenticated
   using (bucket_id = 'grabaciones' and (storage.foldername(name))[1] = (select auth.uid())::text);
+-- El admin puede reemplazar un video (p. ej. para rehacer la censura) en la misma ruta, sin tocar la fila.
+drop policy if exists "admin: subir videos" on storage.objects;
+create policy "admin: subir videos" on storage.objects for insert to authenticated
+  with check (bucket_id = 'grabaciones' and (select public.es_admin()));
+drop policy if exists "admin: reemplazar videos" on storage.objects;
+create policy "admin: reemplazar videos" on storage.objects for update to authenticated
+  using (bucket_id = 'grabaciones' and (select public.es_admin()));
 drop policy if exists "grabaciones: ver las mías o, si soy profesor, las listas" on storage.objects;
 create policy "grabaciones: ver las mías o, si soy profesor, las listas" on storage.objects for select to authenticated
   using (

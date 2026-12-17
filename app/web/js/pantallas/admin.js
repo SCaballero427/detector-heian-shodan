@@ -6,11 +6,12 @@ import { $, esc, fechaCorta, mmss } from '../util.js';
 import { M, modeloListo } from '../estado.js';
 import { entrar } from '../navegacion.js';
 import { describirMovimiento } from '../kata.js';
+import { esqueletoDeAnalisis, videoParaCompartir } from '../compartir.js';
 
 const CLAVE = 'kata-admin-2026';
 const KATAS = { heian_shodan: { nombre: 'Heian Shodan', posiciones: 21 } };
 const VISTAS = ['adm-acceso', 'adm-lista-vista', 'adm-etiquetar-vista'];
-const AD = { acceso: false, kata: null, total: 0, lista: [], g: null, pos: [], sel: 1, guardando: false };
+const AD = { acceso: false, kata: null, total: 0, lista: [], g: null, pos: [], sel: 1, guardando: false, rehaciendo: false };
 const cv = $('adm-video');
 const barra = $('adm-barra');
 
@@ -208,6 +209,50 @@ async function guardar(aprobar) {
 }
 $('btn-adm-guardar').onclick = () => guardar(false);
 $('btn-adm-aprobar').onclick = () => guardar(true);
+
+$('btn-adm-rehacer').onclick = () => $('adm-archivo').click();
+$('adm-archivo').onchange = () => {
+  const archivo = $('adm-archivo').files[0];
+  $('adm-archivo').value = '';
+  if (archivo) rehacerCensura(archivo);
+};
+
+function duracionDe(archivo) {
+  return new Promise((ok, mal) => {
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    v.onloadedmetadata = () => { ok(v.duration); URL.revokeObjectURL(v.src); };
+    v.onerror = () => mal(new Error('No se pudo leer ese video.'));
+    v.src = URL.createObjectURL(archivo);
+  });
+}
+
+async function rehacerCensura(archivo) {
+  if (AD.rehaciendo || !AD.g) return;
+  AD.rehaciendo = true;
+  $('btn-adm-rehacer').disabled = true;
+  cv.pause();
+  try {
+    mensaje('Leyendo el análisis…');
+    const [analisis, medida] = await Promise.all([nube.analisisDeGrabacion(AD.g.analisisPath), duracionDe(archivo)]);
+    if (!Number.isFinite(medida) || Math.abs(medida - AD.g.duracion) > 1.5) {
+      throw new Error(`Ese video dura ${seg(medida)} s y la grabación ${seg(AD.g.duracion)} s: no parece el mismo.`);
+    }
+    const { video } = await videoParaCompartir({ video: archivo, crudo: esqueletoDeAnalisis(analisis), duracion: AD.g.duracion },
+      (p) => mensaje(`Pixelando la cara… ${Math.round(100 * p)} %`));
+    mensaje('Subiendo el video…');
+    await nube.reemplazarVideo(AD.g.videoPath, video);
+    cv.src = await nube.urlVideo(AD.g.videoPath);
+    cv.load();
+    mensaje('Censura rehecha. Las posiciones y la aprobación no han cambiado.', true);
+  } catch (e) {
+    console.warn(e);
+    mensaje(nube.textoError(e));
+  } finally {
+    AD.rehaciendo = false;
+    $('btn-adm-rehacer').disabled = false;
+  }
+}
 
 $('btn-adm-lista').onclick = () => { cv.pause(); cargarLista(); };
 $('btn-adm-actualizar').onclick = cargarLista;

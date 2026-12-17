@@ -72,6 +72,38 @@ export function esqueletoDeAnalisis(analisis) {
   return { t: leer(e.t, Float64Array), mundo: leer(e.mundo, Float32Array), img: leer(e.img, Float32Array) };
 }
 
+const mediana = (v) => { const s = [...v].sort((a, b) => a - b); return s[s.length >> 1]; };
+
+/** Caja de la cabeza en cada fotograma con persona: solo la cara (orejas, nariz, boca) con margen, para no tapar brazos
+ *  ni tronco. La mediana de los fotogramas vecinos evita que una mano sobre la cara la mueva de golpe. */
+function cajasCabeza(t, img, W, H) {
+  const crudas = [];
+  for (let j = 0; j < t.length; j++) {
+    if (!Number.isFinite(img[j * 99])) continue;
+    const xs = [], ys = [];
+    for (let k = 0; k <= 10; k++) { xs.push(img[j * 99 + k * 3] * W); ys.push(img[j * 99 + k * 3 + 1] * H); }
+    const orejas = Math.abs(img[j * 99 + 21] - img[j * 99 + 24]) * W;  // punto 7 (oreja izq.) y 8 (oreja der.)
+    const ancho = Math.max(...xs) - Math.min(...xs);
+    const w = Math.max(orejas * 1.5, ancho * 1.4, W * 0.04), h = w * 1.3;
+    const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+    crudas.push({ t: t[j], x: cx - w / 2, y: cy - h * 0.55, w, h });
+  }
+  return crudas.map((c, i) => {
+    const v = crudas.slice(Math.max(0, i - 2), i + 3);
+    return { t: c.t, x: mediana(v.map((q) => q.x)), y: mediana(v.map((q) => q.y)), w: mediana(v.map((q) => q.w)), h: mediana(v.map((q) => q.h)) };
+  });
+}
+
+/** Caja de la cabeza en el instante tv: la del fotograma con persona más cercano. Si no hay ninguno en todo el video,
+ *  se pixela el fotograma entero (nunca se sube una cara sin pixelar). */
+function cajaEn(cajas, tv, W, H) {
+  if (!cajas.length) return [0, 0, W, H];
+  let lo = 0, hi = cajas.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (cajas[m].t < tv) lo = m + 1; else hi = m; }
+  const c = lo > 0 && tv - cajas[lo - 1].t < cajas[lo].t - tv ? cajas[lo - 1] : cajas[lo];
+  return [c.x, c.y, c.w, c.h];
+}
+
 /** Copia del video con la cara pixelada, sin sonido y reducida. Tarda lo que dura el video (se reproduce entero).
  *  Devuelve {video, adelanto}: un instante t del original está en t + adelanto en la copia. */
 export async function videoParaCompartir(intento, alProgresar = () => {}) {
@@ -91,20 +123,8 @@ export async function videoParaCompartir(intento, alProgresar = () => {}) {
     const { t, img } = intento.crudo;
     const duracion = Number.isFinite(fuente.duration) && fuente.duration > 0 ? fuente.duration : intento.duracion;
 
-    const cabeza = (tv) => {  // caja de la cabeza en el instante tv (null si no se ve a la persona cerca de ese instante)
-      let lo = 0, hi = t.length - 1;
-      while (lo < hi) { const m = (lo + hi) >> 1; if (t[m] < tv) lo = m + 1; else hi = m; }
-      for (const j of [lo, lo - 1]) {
-        if (j < 0 || Math.abs(t[j] - tv) > 0.15 || !Number.isFinite(img[j * 99])) continue;
-        const xs = [], ys = [];
-        for (let k = 0; k <= 10; k++) { xs.push(img[j * 99 + k * 3] * W); ys.push(img[j * 99 + k * 3 + 1] * H); }
-        const hombros = Math.abs(img[j * 99 + 33] - img[j * 99 + 36]) * W;
-        const r = Math.max(Math.max(...xs) - Math.min(...xs), hombros * 0.55, W * 0.03) * 1.2;  // con margen
-        const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
-        return [cx - r, cy - r * 1.25, 2 * r, 2.3 * r];
-      }
-      return null;
-    };
+    const cajas = cajasCabeza(t, img, W, H);
+    const cabeza = (tv) => cajaEn(cajas, tv, W, H);
 
     const salida = lienzo.captureStream(25);
     const tipo = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp8', 'video/webm'].find((x) => MediaRecorder.isTypeSupported(x)) || '';
@@ -120,7 +140,7 @@ export async function videoParaCompartir(intento, alProgresar = () => {}) {
     const pintar = (instante) => {
       if (rec.state === 'inactive') { rec.start(1000); adelanto = -instante; } else if (rec.state === 'paused') rec.resume();
       ctx.drawImage(fuente, 0, 0, W, H);
-      const caja = cabeza(instante);  // si no se ve a la persona, el fotograma se deja tal cual
+      const caja = cabeza(instante);
       if (caja) {
         mctx.drawImage(lienzo, ...caja, 0, 0, 8, 8);
         ctx.imageSmoothingEnabled = false;
