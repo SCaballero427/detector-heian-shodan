@@ -67,7 +67,7 @@ export async function abrirCalificar(id) {
   // El botón "Iniciar evaluación" solo aparece una vez al principio
   $('btn-cal-comenzar').onclick = () => {
     C.evaluando = true;
-    C.esperandoSeleccion = true;
+    C.esperandoSeleccion = C.movimientosDefinidos[C.sel] == null;
     $('cal-inicio-eval').hidden = true;
     $('cal-eval-contenido').hidden = false;
     pintarCalificar(true);
@@ -132,7 +132,8 @@ function tramoModelo(n) {
 }
 function tramoCal(n) {
   const [a, b] = tramoModelo(n), c = C.notas[n];
-  return [c?.inicio_s ?? a, c?.fin_s ?? b];
+  if (c?.inicio_s == null) return [a, b];
+  return [c.inicio_s, c.fin_s ?? c.inicio_s + (b - a)];
 }
 const corregido = (n) => C.notas[n]?.inicio_s != null || C.notas[n]?.fin_s != null;
 const calificados = () => Object.values(C.notas).filter((c) => c.nota != null).length;
@@ -219,14 +220,16 @@ function pintarCalificar(saltar = false) {
   $('cal-mov').textContent = d.nombre;
   $('cal-desc').textContent = d.descripcion;
 
-  // Según la lógica: si está esperando selección, mostrar instrucción y ocultar nota/errores/comentario
+  $('cal-barra').classList.toggle('buscando', C.esperandoSeleccion);
+  $('cal-selector').hidden = !C.esperandoSeleccion;
   if (C.esperandoSeleccion) {
-    $('cal-modelo').innerHTML = `<span class="sobre">Selecciona el momento</span><div class="dicho">${textoSeleccion()}</div>`;
+    $('cal-selector-texto').textContent = textoSeleccion();
+    $('cal-modelo').innerHTML = '';
     $('cal-notas').innerHTML = '';
     $('cal-errores').innerHTML = '';
     $('cal-caja-comentario').hidden = true;
     $('btn-cal-comentario').hidden = true;
-    $('btn-cal-siguiente').hidden = true; // no hay siguiente hasta definir el punto
+    $('cal-siguiente-caja').hidden = true;
     $('btn-cal-anterior').disabled = n === 1;
     $('btn-cal-siguiente-mov').disabled = n === totalMovimientos;
     $('cal-tramo-texto').textContent = '';
@@ -268,7 +271,8 @@ function pintarCalificar(saltar = false) {
   const hechos = calificados();
   $('cal-hechos').textContent = `${hechos} de ${totalMovimientos} calificados`;
   $('cal-progreso').style.width = `${(100 * hechos) / totalMovimientos}%`;
-  $('btn-cal-siguiente').textContent = n < totalMovimientos ? 'Siguiente movimiento →' : 'Volver a la lista';
+  $('cal-siguiente-caja').hidden = c.nota == null;
+  $('btn-cal-siguiente').textContent = n < totalMovimientos ? 'Siguiente posición →' : 'Volver a la lista';
   $('btn-cal-anterior').disabled = n === 1;
   $('btn-cal-siguiente-mov').disabled = n === totalMovimientos;
   const origen = corregido(n) ? 'corregido' : m.aprox ? 'aproximado' : 'marcado por el modelo';
@@ -277,17 +281,14 @@ function pintarCalificar(saltar = false) {
   $('btn-cal-corregir').textContent = C.corrigiendo ? 'Cerrar' : 'Corregir tramo';
   $('btn-cal-corregir').setAttribute('aria-expanded', String(C.corrigiendo));
   $('btn-cal-deshacer').hidden = !corregido(n);
-  if (saltar) { cv.pause(); cv.currentTime = Math.max(0, a + C.A); }
+  if (saltar && C.movimientosDefinidos[n] != null) { cv.pause(); cv.currentTime = Math.max(0, C.movimientosDefinidos[n] + C.A); }
 }
 
 function elegirCal(n, saltar = false) {
   const nuevo = Math.min(totalMovimientos, Math.max(1, n));
-  if (nuevo !== C.sel) {
-    C.comentario = false;
-    // Al cambiar de movimiento, volver a esperar selección de punto
-    C.esperandoSeleccion = true;
-  }
+  if (nuevo !== C.sel) C.comentario = false;
   C.sel = nuevo;
+  C.esperandoSeleccion = C.movimientosDefinidos[nuevo] == null;
   pintarCalificar(saltar);
   // NO reproducir tramo automáticamente al cambiar de movimiento
 }
@@ -404,7 +405,7 @@ $('btn-cal-tramo').onclick = (e) => {
   if (!C.g) return;
   C.repetir = !C.repetir;
   e.currentTarget.setAttribute('aria-pressed', String(C.repetir));
-  if (C.repetir) reproducirTramo();
+  if (C.repetir && !C.esperandoSeleccion) reproducirTramo();
 };
 
 $('btn-cal-lento').onclick = (e) => {
@@ -441,12 +442,10 @@ calBarra.addEventListener('pointerup', (e) => {
   if (!C.g) return;
   if (C.esperandoSeleccion) {
     const r = calBarra.getBoundingClientRect();
-    const t = Math.max(0, Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * C.D + C.A);
-    // Redondear a 2 decimales
+    const t = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * C.D;
     const tRedondeado = Math.round(t * 100) / 100;
     C.movimientosDefinidos[C.sel] = tRedondeado;
-    // Crear nota vacía con el inicio definido
-    C.notas[C.sel] = { nota: null, errores: [], comentario: '', inicio_s: tRedondeado, fin_s: null };
+    C.notas[C.sel] = { nota: null, errores: [], comentario: '', ...C.notas[C.sel], inicio_s: tRedondeado, fin_s: null };
     C.esperandoSeleccion = false;
     renderizarMarcasSlider();
     // Ahora mostrar la evaluación (nota, errores, comentario)
@@ -468,7 +467,7 @@ function bucleCalificar() {
     $('cal-cabezal').style.left = pctLinea(t);
     $('cal-barra-hecha').style.width = pctLinea(t);
     $('cal-tiempo').textContent = `${mmss(Math.max(0, t))} / ${mmss(C.D)}`;
-    if (C.repetir && !cv.paused && !C.arrastrando) {
+    if (C.repetir && !C.esperandoSeleccion && !cv.paused && !C.arrastrando) {
       const [a, b] = tramoCal(C.sel);
       if (t > b + 0.25 || t < a - 0.6) cv.currentTime = Math.max(0, a - 0.2 + C.A);
     }

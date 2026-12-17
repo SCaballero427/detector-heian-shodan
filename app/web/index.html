@@ -392,16 +392,20 @@
       </div>
     </div>
     <div class="cal-panel">
-      <div id="cal-inicio-eval" class="centrado-v" style="padding: 20px; text-align: center;">
+      <div id="cal-inicio-eval" class="cal-inicio">
         <h2 class="titulo">Evaluación</h2>
-        <p class="gris">Selecciona manualmente los momentos del video para cada pose.</p>
-        <button class="btn primario" id="btn-cal-comenzar" style="margin-top: 15px;">Iniciar evaluación</button>
+        <p class="gris">Vas a calificar las 21 posiciones. Para cada una, marca en el video el momento en que se hace.</p>
+        <button class="btn primario" id="btn-cal-comenzar">Iniciar evaluación</button>
       </div>
       <div id="cal-eval-contenido" hidden>
         <div class="cal-nav">
         <button class="icono-btn" id="btn-cal-anterior" aria-label="Movimiento anterior"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
         <div><span class="cal-num" id="cal-num"></span><b class="cal-mov" id="cal-mov"></b><span class="cal-desc" id="cal-desc"></span></div>
         <button class="icono-btn" id="btn-cal-siguiente-mov" aria-label="Movimiento siguiente"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div class="cal-selector" id="cal-selector" hidden>
+        <span class="cal-selector-paso">Marca el momento en el video</span>
+        <p id="cal-selector-texto"></p>
       </div>
       <div class="cal-modelo" id="cal-modelo"></div>
       <div class="grupo">
@@ -414,7 +418,7 @@
       </div>
       <button class="enlace cal-abrir" id="btn-cal-comentario">+ Añadir comentario</button>
       <label class="campo" id="cal-caja-comentario" hidden><span class="cal-titulo">Comentario</span><textarea id="cal-comentario" rows="3" maxlength="2000"></textarea></label>
-      <div class="cal-siguiente"><button class="btn primario" id="btn-cal-siguiente">Siguiente movimiento →</button></div>
+      <div class="cal-siguiente" id="cal-siguiente-caja" hidden><button class="btn primario" id="btn-cal-siguiente">Siguiente posición →</button></div>
       <div class="cal-tramo-fila">
         <span id="cal-tramo-texto"></span>
         <button class="enlace" id="btn-cal-corregir" aria-expanded="false">Corregir tramo</button>
