@@ -184,10 +184,10 @@ export async function entrarAdmin() {
 }
 
 /** Las grabaciones compartidas con sus posiciones marcadas, de la más nueva a la más antigua. */
-export async function listaParaEtiquetar() {
+export async function listaParaEtiquetar(kata) {
   const { data, error } = await sb('admin').from('grabaciones')
     .select('id, grabada, duracion_s, aprobada, posiciones, perfiles!estudiante(nombre)')
-    .eq('lista', true).order('subida', { ascending: false }).limit(300);
+    .eq('kata', kata).eq('lista', true).order('subida', { ascending: false }).limit(300);
   if (error) throw error;
   return data.map((g) => ({
     id: g.id, grabada: g.grabada, duracion: g.duracion_s, aprobada: g.aprobada, posiciones: g.posiciones || [],

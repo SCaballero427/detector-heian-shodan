@@ -1,6 +1,6 @@
 // Pantalla p-admin (solo con el enlace ?admin): marca en cada grabación el segundo del video en que se hace cada una de
-// las 21 posiciones y la aprueba para que los senseis la califiquen. La contraseña va en el código: es una plataforma de
-// pruebas, no una protección real.
+// las posiciones del kata y la aprueba para que los senseis la califiquen. La contraseña va en el código: es una
+// plataforma de pruebas, no una protección real.
 import * as nube from '../nube.js';
 import { $, esc, fechaCorta, mmss } from '../util.js';
 import { M, modeloListo } from '../estado.js';
@@ -8,9 +8,9 @@ import { entrar } from '../navegacion.js';
 import { describirMovimiento } from '../kata.js';
 
 const CLAVE = 'kata-admin-2026';
-const TOTAL = 21;
+const KATAS = { heian_shodan: { nombre: 'Heian Shodan', posiciones: 21 } };
 const VISTAS = ['adm-acceso', 'adm-lista-vista', 'adm-etiquetar-vista'];
-const AD = { acceso: false, lista: [], g: null, pos: [], sel: 1, guardando: false };
+const AD = { acceso: false, kata: null, total: 0, lista: [], g: null, pos: [], sel: 1, guardando: false };
 const cv = $('adm-video');
 const barra = $('adm-barra');
 
@@ -38,13 +38,24 @@ $('adm-form').onsubmit = (e) => {
   cargarLista();
 };
 
+$('adm-kata').onchange = () => {
+  AD.kata = $('adm-kata').value || null;
+  AD.total = AD.kata ? KATAS[AD.kata].posiciones : 0;
+  cargarLista();
+};
+
 async function cargarLista() {
   mostrar('adm-lista-vista');
   aviso('');
+  if (!AD.kata) {
+    AD.lista = [];
+    $('adm-lista').innerHTML = '<p class="vacio">Elige el kata para ver sus grabaciones.</p>';
+    return;
+  }
   $('adm-lista').innerHTML = '<p class="vacio">Cargando…</p>';
   try {
     await nube.entrarAdmin();
-    AD.lista = await nube.listaParaEtiquetar();
+    AD.lista = await nube.listaParaEtiquetar(AD.kata);
   } catch (e) {
     console.warn(e);
     aviso(nube.textoError(e));
@@ -56,10 +67,10 @@ async function cargarLista() {
 function pintarLista() {
   const caja = $('adm-lista');
   caja.innerHTML = '';
-  if (!AD.lista.length) { caja.innerHTML = '<p class="vacio">No hay grabaciones subidas.</p>'; return; }
+  if (!AD.lista.length) { caja.innerHTML = '<p class="vacio">No hay grabaciones de este kata.</p>'; return; }
   for (const g of AD.lista) {
     const n = g.posiciones.filter((p) => p != null).length;
-    const [etq, clase] = g.aprobada ? ['Aprobada', 'compartida'] : n === TOTAL ? ['Lista para aprobar', 'nueva'] : n ? [`${n} de 21`, 'error'] : ['Sin etiquetar', 'nueva'];
+    const [etq, clase] = g.aprobada ? ['Aprobada', 'compartida'] : n === AD.total ? ['Lista para aprobar', 'nueva'] : n ? [`${n} de ${AD.total}`, 'error'] : ['Sin etiquetar', 'nueva'];
     const b = document.createElement('button');
     b.className = 'fila-prof';
     b.innerHTML = `<div><b>${esc(g.estudiante)}</b><span class="gris">${fechaCorta(g.grabada)} · ${mmss(g.duracion || 0)}</span></div>
@@ -79,7 +90,7 @@ async function abrirEtiquetar(id) {
   try {
     const [g] = await Promise.all([nube.abrirParaEtiquetar(id), modeloListo]);
     AD.g = g;
-    AD.pos = Array.from({ length: TOTAL }, (_, i) => g.posiciones[i] ?? null);
+    AD.pos = Array.from({ length: AD.total }, (_, i) => g.posiciones[i] ?? null);
     AD.sel = Math.max(1, AD.pos.findIndex((p) => p == null) + 1);
     $('adm-quien').textContent = `${g.estudiante} · ${fechaCorta(g.grabada)}`;
     cv.src = g.videoUrl;
@@ -100,14 +111,14 @@ async function abrirEtiquetar(id) {
 function pintar() {
   const n = AD.sel, p = AD.pos[n - 1];
   const d = describirMovimiento(M.movimientos[n - 1], AD.g.movimientos[n - 1]);
-  $('adm-num').textContent = `Posición ${n} de ${TOTAL}`;
+  $('adm-num').textContent = `Posición ${n} de ${AD.total}`;
   $('adm-nombre').textContent = d.nombre;
   $('adm-marca-texto').textContent = p == null ? 'Sin marcar. Pon el video en el momento en que se hace y pulsa «Marcar aquí».' : `Marcada en ${seg(p)} s`;
   $('adm-marcar').textContent = p == null ? 'Marcar aquí' : 'Mover marca aquí';
   $('adm-quitar').disabled = p == null;
   $('adm-ant').disabled = n === 1;
-  $('adm-sig').disabled = n === TOTAL;
-  $('adm-cuenta').textContent = `${marcadas()} de ${TOTAL} marcadas`;
+  $('adm-sig').disabled = n === AD.total;
+  $('adm-cuenta').textContent = `${marcadas()} de ${AD.total} marcadas`;
   $('adm-estado').textContent = AD.g.aprobada ? 'Aprobada' : 'Sin aprobar';
   $('btn-adm-guardar').disabled = AD.guardando;
   $('btn-adm-aprobar').disabled = AD.guardando || !completo();
@@ -141,7 +152,7 @@ function bucle() {
 requestAnimationFrame(bucle);
 
 function irA(n) {
-  AD.sel = Math.min(TOTAL, Math.max(1, n));
+  AD.sel = Math.min(AD.total, Math.max(1, n));
   cv.pause();
   const p = AD.pos[AD.sel - 1];
   if (p != null) cv.currentTime = p;
@@ -152,7 +163,7 @@ $('adm-ant').onclick = () => irA(AD.sel - 1);
 $('adm-sig').onclick = () => irA(AD.sel + 1);
 $('adm-marcar').onclick = () => {
   AD.pos[AD.sel - 1] = Math.round(cv.currentTime * 100) / 100;
-  if (AD.sel < TOTAL) AD.sel++;
+  if (AD.sel < AD.total) AD.sel++;
   mensaje('');
   pintar();
 };
