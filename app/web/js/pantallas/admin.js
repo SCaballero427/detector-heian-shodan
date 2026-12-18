@@ -7,6 +7,7 @@ import { M, modeloListo } from '../estado.js';
 import { entrar } from '../navegacion.js';
 import { describirMovimiento } from '../kata.js';
 import { videoParaCompartir } from '../compartir.js';
+import { tituloGrabacion } from '../nombre_grabacion.js';
 import { iniciarPose } from '../pose.js';
 import { abrirVideo, detectarFotogramas, empaquetar } from '../analisis.js';
 
@@ -75,8 +76,8 @@ function pintarLista() {
     const n = g.posiciones.filter((p) => p != null).length;
     const [etq, clase] = g.aprobada ? ['Aprobada', 'compartida'] : n === AD.total ? ['Lista para aprobar', 'nueva'] : n ? [`${n} de ${AD.total}`, 'error'] : ['Sin etiquetar', 'nueva'];
     const b = document.createElement('button');
-    b.className = 'fila-prof';
-    b.innerHTML = `<div><b>${esc(g.estudiante)}</b><span class="gris">${fechaCorta(g.grabada)} · ${mmss(g.duracion || 0)}</span></div>
+    b.className = 'fila-prof adm-grabacion';
+    b.innerHTML = `<div><b>${esc(tituloGrabacion(g))}</b><span class="gris">${esc(g.estudiante)} · ${fechaCorta(g.grabada)} · ${mmss(g.duracion || 0)}</span></div>
       <span class="estado-nube ${clase}">${etq}</span>`;
     b.onclick = () => abrirEtiquetar(g.id);
     caja.append(b);
@@ -95,7 +96,7 @@ async function abrirEtiquetar(id) {
     AD.g = g;
     AD.pos = Array.from({ length: AD.total }, (_, i) => g.posiciones[i] ?? null);
     AD.sel = Math.max(1, AD.pos.findIndex((p) => p == null) + 1);
-    $('adm-quien').textContent = `${g.estudiante} · ${fechaCorta(g.grabada)}`;
+    $('adm-quien').textContent = `${tituloGrabacion(g)} · ${g.estudiante} · ${fechaCorta(g.grabada)}`;
     cv.src = g.videoUrl;
     await new Promise((ok) => { cv.onloadedmetadata = ok; cv.onerror = ok; setTimeout(ok, 20000); });
     if (cv.error) throw new Error('No se pudo cargar el video.');

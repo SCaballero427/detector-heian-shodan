@@ -3,6 +3,7 @@
 // Sin cuentas: cada teléfono tiene una identidad anónima de Supabase para Seito y otra para Sensei (se crean la primera
 // vez que se elige cada una, con el nombre que escribe la persona). Si se borra la app, el teléfono las pierde.
 import { CONFIG } from './config.js';
+import { archivoDeResultado } from './nombre_grabacion.js';
 
 const ALMACEN = 'grabaciones';   // carpeta («bucket») de Supabase con los videos y los análisis
 const URL_BASE = (CONFIG.supabaseUrl || '').replace(/\/+$/, '');
@@ -186,12 +187,12 @@ export async function entrarAdmin() {
 /** Las grabaciones compartidas con sus posiciones marcadas, de la más nueva a la más antigua. */
 export async function listaParaEtiquetar(kata) {
   const { data, error } = await sb('admin').from('grabaciones')
-    .select('id, grabada, duracion_s, aprobada, posiciones, perfiles!estudiante(nombre)')
+    .select('id, grabada, duracion_s, aprobada, posiciones, resultado, perfiles!estudiante(nombre)')
     .eq('kata', kata).eq('lista', true).order('subida', { ascending: false }).limit(300);
   if (error) throw error;
   return data.map((g) => ({
     id: g.id, grabada: g.grabada, duracion: g.duracion_s, aprobada: g.aprobada, posiciones: g.posiciones || [],
-    estudiante: g.perfiles?.nombre || '—',
+    estudiante: g.perfiles?.nombre || '—', archivo: archivoDeResultado(g.resultado),
   }));
 }
 
@@ -202,7 +203,8 @@ export async function abrirParaEtiquetar(id) {
   if (error) throw error;
   return {
     id: g.id, grabada: g.grabada, duracion: g.duracion_s, aprobada: g.aprobada, posiciones: g.posiciones || [],
-    estudiante: g.perfiles?.nombre || '—', movimientos: g.resultado.movimientos.map((m) => m.posicion),
+    estudiante: g.perfiles?.nombre || '—', archivo: archivoDeResultado(g.resultado),
+    movimientos: g.resultado.movimientos.map((m) => m.posicion),
     videoPath: g.video, videoUrl: await urlVideo(g.video),
   };
 }

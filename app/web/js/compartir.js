@@ -33,6 +33,7 @@ function sinCara(arr) {
 export function resumenResultado(intento) {
   const r = intento.resultado;
   return {
+    archivo_origen: intento.origen === 'archivo' ? intento.nombre || null : null,
     puntuacion: r.puntuacion, etiqueta: r.etiqueta, cuenta: r.cuenta,
     movimientos: r.movimientos.map((m) => ({
       numero: m.numero, posicion: m.posicion, estado: m.estado, aprox: !!m.aprox,
