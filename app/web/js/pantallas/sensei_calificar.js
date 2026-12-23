@@ -46,6 +46,15 @@ function ventana(n) {
   return { a: Math.max(0, p - MEDIO_TRAMO), b: Math.min(duracionVideo(), p + MEDIO_TRAMO) };
 }
 
+/** Posición cuya marca ya pasó más recientemente en el segundo t (null antes de la 1.ª marca). */
+function posicionEnTiempo(t) {
+  let mejor = null, mejorT = -Infinity;
+  C.P.forEach((p, i) => {
+    if (p != null && p <= t && p > mejorT) { mejorT = p; mejor = i + 1; }
+  });
+  return mejor;
+}
+
 /** Mide el desfase del esqueleto (una vez por dispositivo) y lo recuerda. */
 async function sincronizarCal(g, id) {
   try {
@@ -137,6 +146,14 @@ function bucleCalificar() {
     if (v && !cv.paused && t >= v.b) {
       if (C.repetir) cv.currentTime = v.a;
       else cv.pause();
+    }
+    // Al reproducir el video completo, la posición a calificar sigue a la reproducción.
+    if (!C.limitar && !cv.paused) {
+      const n = posicionEnTiempo(t);
+      if (n && n !== C.sel && document.activeElement !== $('cal-comentario')) {
+        C.sel = n;
+        pintarCalificar();
+      }
     }
     const caja = $('cal-caja'), lienzo = $('cal-lienzo'), dpr = window.devicePixelRatio || 1;
     const W = Math.round(caja.clientWidth * dpr), H = Math.round(caja.clientHeight * dpr);
