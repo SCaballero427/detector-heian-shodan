@@ -17,3 +17,6 @@ app/android/build/
 app/android/local.properties
 # Python outputs
 resultados/**
+# Documentacion interna e instrucciones de Claude (no se versionan)
+CLAUDE.md
+documentacion/
